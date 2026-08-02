@@ -1,0 +1,412 @@
+-- Ananasik Hub v3 (Stable)
+-- Работает на ПК и телефоне
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+-- Удаляем старое меню, если есть
+pcall(function()
+    if PlayerGui:FindFirstChild("AnanasikHub") then
+        PlayerGui.AnanasikHub:Destroy()
+    end
+    if game.CoreGui:FindFirstChild("AnanasikHub") then
+        game.CoreGui.AnanasikHub:Destroy()
+    end
+end)
+
+local Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+local Humanoid = Character:WaitForChild("Humanoid")
+local RootPart = Character:WaitForChild("HumanoidRootPart")
+
+local Settings = {
+    WalkSpeed = 16,
+    FlySpeed = 60,
+    Flying = false,
+    Noclip = false
+}
+
+local Connections = {}
+local FlyBV, FlyBG
+local holdingUp, holdingDown = false, false
+
+-- Цвета ананаса
+local Colors = {
+    Background = Color3.fromRGB(255, 220, 70),
+    Accent     = Color3.fromRGB(255, 165, 30),
+    Dark       = Color3.fromRGB(35, 85, 25),
+    Text       = Color3.fromRGB(25, 25, 15),
+    Green      = Color3.fromRGB(70, 175, 45),
+    Red        = Color3.fromRGB(220, 55, 45),
+    White      = Color3.fromRGB(255, 255, 255)
+}
+
+-- ========== СОЗДАНИЕ UI ==========
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "AnanasikHub"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.IgnoreGuiInset = true
+ScreenGui.Parent = PlayerGui
+
+local Main = Instance.new("Frame")
+Main.Name = "Main"
+Main.Size = UDim2.new(0, 270, 0, 370)
+Main.Position = UDim2.new(0.5, -135, 0.4, -185)
+Main.BackgroundColor3 = Colors.Background
+Main.BorderSizePixel = 0
+Main.Parent = ScreenGui
+Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 14)
+
+-- Тень
+local Shadow = Instance.new("ImageLabel")
+Shadow.Name = "Shadow"
+Shadow.BackgroundTransparency = 1
+Shadow.Position = UDim2.new(0, -15, 0, -15)
+Shadow.Size = UDim2.new(1, 30, 1, 30)
+Shadow.ZIndex = -1
+Shadow.Image = "rbxassetid://5554236805"
+Shadow.ImageColor3 = Color3.new(0, 0, 0)
+Shadow.ImageTransparency = 0.6
+Shadow.ScaleType = Enum.ScaleType.Slice
+Shadow.SliceCenter = Rect.new(23, 23, 277, 277)
+Shadow.Parent = Main
+
+-- Заголовок
+local TitleBar = Instance.new("Frame")
+TitleBar.Size = UDim2.new(1, 0, 0, 42)
+TitleBar.BackgroundColor3 = Colors.Dark
+TitleBar.BorderSizePixel = 0
+TitleBar.Parent = Main
+Instance.new("UICorner", TitleBar).CornerRadius = UDim.new(0, 14)
+
+local TitleFix = Instance.new("Frame")
+TitleFix.Size = UDim2.new(1, 0, 0, 16)
+TitleFix.Position = UDim2.new(0, 0, 1, -16)
+TitleFix.BackgroundColor3 = Colors.Dark
+TitleFix.BorderSizePixel = 0
+TitleFix.Parent = TitleBar
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, -45, 1, 0)
+Title.Position = UDim2.new(0, 14, 0, 0)
+Title.BackgroundTransparency = 1
+Title.Text = "🍍 Ananasik Hub"
+Title.TextColor3 = Color3.fromRGB(255, 240, 140)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 17
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = TitleBar
+
+local CloseBtn = Instance.new("TextButton")
+CloseBtn.Size = UDim2.new(0, 28, 0, 28)
+CloseBtn.Position = UDim2.new(1, -35, 0, 7)
+CloseBtn.BackgroundColor3 = Colors.Red
+CloseBtn.Text = "✕"
+CloseBtn.TextColor3 = Colors.White
+CloseBtn.Font = Enum.Font.GothamBold
+CloseBtn.TextSize = 14
+CloseBtn.Parent = TitleBar
+Instance.new("UICorner", CloseBtn).CornerRadius = UDim.new(0, 7)
+
+-- Контент
+local Content = Instance.new("ScrollingFrame")
+Content.Size = UDim2.new(1, -16, 1, -54)
+Content.Position = UDim2.new(0, 8, 0, 48)
+Content.BackgroundTransparency = 1
+Content.BorderSizePixel = 0
+Content.ScrollBarThickness = 3
+Content.ScrollBarImageColor3 = Colors.Dark
+Content.CanvasSize = UDim2.new(0, 0, 0, 340)
+Content.Parent = Main
+
+-- ========== ФУНКЦИИ UI ==========
+local function CreateLabel(text, y)
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, 0, 0, 20)
+    label.Position = UDim2.new(0, 0, 0, y)
+    label.BackgroundTransparency = 1
+    label.Text = text
+    label.TextColor3 = Colors.Dark
+    label.Font = Enum.Font.GothamBold
+    label.TextSize = 13
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Parent = Content
+    return label
+end
+
+local function CreateBtn(text, y, color)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, -4, 0, 34)
+    btn.Position = UDim2.new(0, 2, 0, y)
+    btn.BackgroundColor3 = color or Colors.Accent
+    btn.Text = text
+    btn.TextColor3 = Colors.Text
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 13
+    btn.AutoButtonColor = true
+    btn.Parent = Content
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
+    return btn
+end
+
+local function CreateSlider(name, y, min, max, default, callback)
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, 0, 0, 18)
+    label.Position = UDim2.new(0, 0, 0, y)
+    label.BackgroundTransparency = 1
+    label.Text = name .. ": " .. default
+    label.TextColor3 = Colors.Dark
+    label.Font = Enum.Font.Gotham
+    label.TextSize = 12
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Parent = Content
+
+    local barBg = Instance.new("Frame")
+    barBg.Size = UDim2.new(1, -4, 0, 9)
+    barBg.Position = UDim2.new(0, 2, 0, y + 21)
+    barBg.BackgroundColor3 = Color3.fromRGB(210, 175, 40)
+    barBg.BorderSizePixel = 0
+    barBg.Parent = Content
+    Instance.new("UICorner", barBg).CornerRadius = UDim.new(1, 0)
+
+    local fill = Instance.new("Frame")
+    fill.Size = UDim2.new((default - min) / (max - min), 0, 1, 0)
+    fill.BackgroundColor3 = Colors.Green
+    fill.BorderSizePixel = 0
+    fill.Parent = barBg
+    Instance.new("UICorner", fill).CornerRadius = UDim.new(1, 0)
+
+    local dragging = false
+
+    local function update(x)
+        local pos = math.clamp((x - barBg.AbsolutePosition.X) / barBg.AbsoluteSize.X, 0, 1)
+        fill.Size = UDim2.new(pos, 0, 1, 0)
+        local val = math.floor(min + (max - min) * pos)
+        label.Text = name .. ": " .. val
+        callback(val)
+    end
+
+    barBg.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            update(input.Position.X)
+        end
+    end)
+
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = false
+        end
+    end)
+
+    UserInputService.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            update(input.Position.X)
+        end
+    end)
+end
+
+-- ========== ФУНКЦИОНАЛ ==========
+
+-- WalkSpeed
+CreateLabel("WalkSpeed", 5)
+CreateSlider("Speed", 25, 16, 250, 16, function(v)
+    Settings.WalkSpeed = v
+    pcall(function() Humanoid.WalkSpeed = v end)
+end)
+
+-- Fly
+CreateLabel("Fly", 70)
+local FlyBtn = CreateBtn("Fly: OFF", 90)
+
+FlyBtn.MouseButton1Click:Connect(function()
+    Settings.Flying = not Settings.Flying
+    FlyBtn.Text = Settings.Flying and "Fly: ON" or "Fly: OFF"
+    FlyBtn.BackgroundColor3 = Settings.Flying and Colors.Green or Colors.Accent
+
+    if Settings.Flying then
+        FlyBV = Instance.new("BodyVelocity")
+        FlyBV.Name = "AF"
+        FlyBV.MaxForce = Vector3.new(1e9, 1e9, 1e9)
+        FlyBV.Velocity = Vector3.zero
+        FlyBV.Parent = RootPart
+
+        FlyBG = Instance.new("BodyGyro")
+        FlyBG.Name = "AG"
+        FlyBG.MaxTorque = Vector3.new(1e9, 1e9, 1e9)
+        FlyBG.P = 3000
+        FlyBG.Parent = RootPart
+
+        Connections.Fly = RunService.Heartbeat:Connect(function()
+            if not Settings.Flying or not RootPart or not Humanoid then return end
+
+            local cam = workspace.CurrentCamera
+            local move = Humanoid.MoveDirection
+            local vel = Vector3.zero
+
+            if move.Magnitude > 0.05 then
+                local look = cam.CFrame.LookVector
+                local right = cam.CFrame.RightVector
+                look = Vector3.new(look.X, 0, look.Z)
+                right = Vector3.new(right.X, 0, right.Z)
+                if look.Magnitude > 0 then look = look.Unit end
+                if right.Magnitude > 0 then right = right.Unit end
+                vel = (look * -move.Z + right * move.X) * Settings.FlySpeed  -- инверсия для правильного направления
+            end
+
+            local up = 0
+            if holdingUp or UserInputService:IsKeyDown(Enum.KeyCode.Space) then
+                up = Settings.FlySpeed
+            elseif holdingDown or UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) or UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then
+                up = -Settings.FlySpeed
+            end
+
+            if FlyBV then
+                FlyBV.Velocity = vel + Vector3.new(0, up, 0)
+            end
+            if FlyBG then
+                FlyBG.CFrame = CFrame.new(RootPart.Position, RootPart.Position + cam.CFrame.LookVector)
+            end
+        end)
+    else
+        if Connections.Fly then Connections.Fly:Disconnect() end
+        if FlyBV then FlyBV:Destroy() end
+        if FlyBG then FlyBG:Destroy() end
+        FlyBV, FlyBG = nil, nil
+    end
+end)
+
+CreateSlider("Fly Speed", 130, 20, 200, 60, function(v)
+    Settings.FlySpeed = v
+end)
+
+-- Мобильные кнопки
+CreateLabel("Управление (телефон)", 180)
+
+local UpBtn = CreateBtn("▲  ВВЕРХ (зажимать)", 200, Color3.fromRGB(90, 190, 60))
+local DownBtn = CreateBtn("▼  ВНИЗ (зажимать)", 240, Color3.fromRGB(230, 130, 40))
+
+local function bindHold(btn, isUp)
+    btn.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            if isUp then holdingUp = true else holdingDown = true end
+        end
+    end)
+    btn.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            if isUp then holdingUp = false else holdingDown = false end
+        end
+    end)
+end
+
+bindHold(UpBtn, true)
+bindHold(DownBtn, false)
+
+-- Noclip
+CreateLabel("Noclip", 285)
+local NoclipBtn = CreateBtn("Noclip: OFF", 305)
+
+NoclipBtn.MouseButton1Click:Connect(function()
+    Settings.Noclip = not Settings.Noclip
+    NoclipBtn.Text = Settings.Noclip and "Noclip: ON" or "Noclip: OFF"
+    NoclipBtn.BackgroundColor3 = Settings.Noclip and Colors.Green or Colors.Accent
+
+    if Settings.Noclip then
+        Connections.Noclip = RunService.Stepped:Connect(function()
+            if not Character then return end
+            for _, v in pairs(Character:GetDescendants()) do
+                if v:IsA("BasePart") then
+                    v.CanCollide = false
+                end
+            end
+        end)
+    else
+        if Connections.Noclip then Connections.Noclip:Disconnect() end
+        if Character then
+            for _, v in pairs(Character:GetDescendants()) do
+                if v:IsA("BasePart") then
+                    v.CanCollide = true
+                end
+            end
+        end
+    end
+end)
+
+-- Закрытие
+CloseBtn.MouseButton1Click:Connect(function()
+    for _, c in pairs(Connections) do
+        pcall(function() c:Disconnect() end)
+    end
+    if FlyBV then pcall(function() FlyBV:Destroy() end) end
+    if FlyBG then pcall(function() FlyBG:Destroy() end) end
+    ScreenGui:Destroy()
+end)
+
+-- Перетаскивание окна
+local dragging, dragInput, dragStart, startPos
+
+TitleBar.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = Main.Position
+
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+            end
+        end)
+    end
+end)
+
+TitleBar.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+        dragInput = input
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if input == dragInput and dragging then
+        local delta = input.Position - dragStart
+        Main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+
+-- Респавн
+LocalPlayer.CharacterAdded:Connect(function(char)
+    Character = char
+    Humanoid = char:WaitForChild("Humanoid", 5)
+    RootPart = char:WaitForChild("HumanoidRootPart", 5)
+
+    if Humanoid then
+        Humanoid.WalkSpeed = Settings.WalkSpeed
+    end
+
+    if Settings.Flying then
+        Settings.Flying = false
+        FlyBtn.Text = "Fly: OFF"
+        FlyBtn.BackgroundColor3 = Colors.Accent
+        if Connections.Fly then Connections.Fly:Disconnect() end
+        if FlyBV then FlyBV:Destroy() end
+        if FlyBG then FlyBG:Destroy() end
+        FlyBV, FlyBG = nil, nil
+    end
+
+    if Settings.Noclip then
+        task.wait(0.5)
+        if Connections.Noclip then Connections.Noclip:Disconnect() end
+        Connections.Noclip = RunService.Stepped:Connect(function()
+            if not Character then return end
+            for _, v in pairs(Character:GetDescendants()) do
+                if v:IsA("BasePart") then
+                    v.CanCollide = false
+                end
+            end
+        end)
+    end
+end)
+
+print("✅ Ananasik Hub успешно загружен!")
